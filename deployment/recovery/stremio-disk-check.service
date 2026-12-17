@@ -1,0 +1,16 @@
+[Unit]
+Description=Read-only exFAT check before Stremio disk mount
+DefaultDependencies=no
+ConditionPathIsMountPoint=!/media/mediauser/MEDIA
+BindsTo=dev-disk-by\x2duuid-ABCD\x2d1234.device
+After=dev-disk-by\x2duuid-ABCD\x2d1234.device
+PartOf=media-mediauser-MEDIA.mount
+Before=media-mediauser-MEDIA.mount shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/stremio-disk-gate/check.py
+RemainAfterExit=yes
+UMask=0022
+TimeoutStartSec=210

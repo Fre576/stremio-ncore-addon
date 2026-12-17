@@ -25,6 +25,7 @@ now = time.time()
 if not now - float(Path('/proc/uptime').read_text().split()[0]) < start < now:
     raise SystemExit('Invalid checkpoint')
 obs = r.inspect({'time': start}, now)
+obs.pop('checked', None)
 if obs != dict(disk='ok',net='ok',daemon='active',up=True,fault=False):
     raise SystemExit(str(obs))
 r.save(dict(time=start,boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip()))

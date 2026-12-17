@@ -68,7 +68,7 @@ class Faults(unittest.TestCase):
         if args[0] == "sudo":
             self.actions.append(args[2:])
             self.daemon = "active"
-            self.up = True
+            self.up = not (getattr(self, "manual_stop", False) and args[2:] == tuple(r.ACTIONS["docker"]))
             return ""
         if args[0] == "ip" and self.net == "lost":
             raise RuntimeError("no route")
@@ -81,6 +81,23 @@ class Faults(unittest.TestCase):
         for _ in range(times):
             r.main()
             self.state = json.loads(self.status.read_text())
+
+    def test_checked_disk_stopped_addon(self):
+        self.manual_stop = True
+        self.daemon = "inactive"
+        self.up = False
+        self.kernel = "exFAT-fs (sda2): Volume was not properly unmounted. Some data may be corrupt. Please run fsck."
+        with patch.object(r, "checkpoint", return_value=self.state["time"] - 1), patch.object(r.time, "sleep"):
+            self.tick()
+            self.kernel = ""
+            self.tick(2)
+        self.assertEqual(self.actions, [tuple(r.ACTIONS[k]) for k in ("docker", "addon")])
+        self.assertTrue(self.state["up"])
+
+    def test_journal_precision(self):
+        with patch.object(r, "run", return_value="") as journal:
+            r.errors_since(1797518012.89911)
+            self.assertIn("--since=@1797518012.899110", journal.call_args.args)
 
     def test_disconnect_and_mount(self):
         self.device.unlink()

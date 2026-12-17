@@ -61,11 +61,32 @@ def healthy():
         return False
 
 
-def errors_since(start):
-    logs = run("journalctl", "-k", "-b", "--since=@" + str(int(start)),
+def errors_since(start, checked=False):
+    logs = run("journalctl", "-k", "-b", "--since=@" + f"{start:.6f}",
                "--no-pager", "-o", "cat")
+    if checked:
+        # A read-only check leaves the exFAT dirty flag set on this USB disk.
+        logs = "\n".join(line for line in logs.splitlines() if not re.fullmatch(
+            r"exFAT-fs \(sd[a-z]+[0-9]+\): Volume was not properly unmounted\. "
+            r"Some data may be corrupt\. Please run fsck\.", line))
     return bool(re.search(r"I/O error|lost async page write|medium error|"
                           r"exFAT-fs.*(?:not properly unmounted|corrupt|error)", logs, re.I))
+
+
+def checkpoint():
+    try:
+        stamp = Path("/run/stremio-disk-checked")
+        stat = stamp.stat()
+        if stat.st_uid or stat.st_mode & 0o022 or stamp.is_symlink():
+            return None
+        seq, when = stamp.read_text().split()
+        dev = Path("/dev/disk/by-uuid", UUID).resolve(strict=True)
+        block = Path("/sys/class/block", dev.name).resolve(strict=True)
+        if int(seq) == int((block.parent / "diskseq").read_text()):
+            return float(when)
+    except (OSError, ValueError, KeyError):
+        pass
+    return None
 
 
 def inspect(previous, now):
@@ -75,12 +96,18 @@ def inspect(previous, now):
     except (RuntimeError, subprocess.TimeoutExpired):
         net = "unreachable"
     daemon = run("systemctl", "show", "docker", "-p", "ActiveState", "--value")
-    return dict(disk=disk, net=net, daemon=daemon, up=healthy(),
-                fault=errors_since(previous.get("time", now - float(
-                    Path("/proc/uptime").read_text().split()[0]))))
+    since = previous.get("time", now - float(Path("/proc/uptime").read_text().split()[0]))
+    stamp = checkpoint() if disk == "ok" else None
+    fresh = bool(stamp and previous.get("checked", 0) < stamp <= now)
+    fault = errors_since(stamp, True) if fresh else errors_since(since)
+    return dict(disk=disk, net=net, daemon=daemon, up=healthy(), fault=fault,
+                checked=stamp if fresh else previous.get("checked", 0))
 
 
 def decide(prev, obs, now):
+    if obs.get("checked", 0) > prev.get("checked", 0) and obs["disk"] == "ok":
+        prev = dict(prev, blocked=False, ready=0,
+                    pending=prev.get("pending", False) or prev.get("up", False))
     s = dict(obs, time=now, ready=0, pending=prev.get("pending", False),
              tried=prev.get("tried", 0), blocked=prev.get("blocked", False) or obs["fault"])
     if obs["up"] and obs["daemon"] == "active" and obs["disk"] == "ok":
@@ -123,7 +150,8 @@ def main():
     boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     prev = json.loads(STATE.read_text()) if STATE.exists() else {}
     if prev.get("boot") != boot:
-        prev = {"blocked": prev.get("blocked", False), "armed": prev.get("armed", False)}
+        prev = {"blocked": prev.get("blocked", False), "armed": prev.get("armed", False),
+                "pending": prev.get("pending", False) or prev.get("up", False)}
     now = time.time()
     state, action = decide(prev, inspect(prev, now), now)
     state.update(boot=boot, result=action)
@@ -132,6 +160,11 @@ def main():
         if action in ACTIONS and storage() == network() == "ok" and not healthy():
             if not errors_since(now):
                 run("sudo", "-n", *ACTIONS[action], timeout=50)
+                if action == "docker" and not healthy():
+                    time.sleep(3)
+                    if (not healthy() and storage() == network() == "ok"
+                            and checkpoint() == state["checked"] and not errors_since(now)):
+                        run("sudo", "-n", *ACTIONS["addon"], timeout=20)
     print(json.dumps(state, ensure_ascii=False))
 
 

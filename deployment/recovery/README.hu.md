@@ -4,6 +4,7 @@ A csomag a 0.8.8-as telepítéshez készült. Az alkalmazás verzióját nem mó
 
 - [Mentés és SMART-figyelés](KARBANTARTAS.hu.md)
 - [Ellenőrzött frissítés és visszaállítás](FRISSITES.hu.md)
+- [USB-lemez ellenőrzése és visszacsatolása](USB.hu.md)
 - [72 órás mérés](MERES.hu.md)
 
 ## Helyi beállítások
@@ -17,8 +18,8 @@ A felhasználói systemd időzítő indulás után 15 másodperccel, majd a fut�
 A döntés feltételei
 - Az elvárt ABCD-1234 azonosítójú exFAT kötet írhatóan csatolt, a letöltési könyvtár megvan.
 - Az Ethernet útvonala a 192.0.2.10 címet használja. A 192.0.2.1 DNS-kiszolgáló választ ad a local-ip.medicmobile.org névre.
-- A felügyelet már látott működő nCore szolgáltatást és utána lemez- vagy hálózati kiesést. Két jó előfeltételű, de sikertelen manifest-próba után legfeljebb egyszer indítja a Dockert vagy a meglévő konténert. Két próbálkozás között legalább tíz perc telik el.
-- A naplóban észlelt írási hiba vagy hibás kötet tartósan blokkolja az automatikus indítást. A blokkolás kézi felülvizsgálatot igényel. A program nem csatol lemezt, nem javít fájlokat, nem állít le szolgáltatást, nem vált Wi-Fi-re.
+- A felügyelet már látott működő nCore szolgáltatást és utána lemez- vagy hálózati kiesést. Két jó előfeltételű, de sikertelen manifest-próba után egy helyreállítást kezdeményez. A Docker indulása után ellenőrzött lemezen külön is elindíthatja a konténert. Két próbálkozás között legalább tíz perc telik el.
+- A naplóban észlelt írási hiba vagy hibás kötet tartósan blokkolja az automatikus indítást. A tiltást az opcionális USB-ellenőrzés friss, sikeres vizsgálata feloldhatja, ha nincs újabb hiba. Enélkül kézi ellenőrzés kell. A program nem csatol lemezt, nem javít fájlokat, nem állít le szolgáltatást, nem vált Wi-Fi-re.
 - A rövid, két mérés közötti kimaradás észrevétlen maradhat. A program nem tudja megkülönböztetni a karbantartást a vele egyidejű hálózati hibától. Karbantartás előtt állítsd le az időzítőt és várd meg a folyamatban lévő ellenőrzés végét.
 
 ## Üzemeltetés
@@ -34,6 +35,6 @@ systemctl --user is-active stremio-recovery.service
 
 A kikapcsolás a korábbi szerverkonfigurációt érintetlenül hagyja.
 
-## Következő elfogadási próbák
+## Ellenőrzés
 
-Külön tesztkörnyezetben ellenőrizni kell a valódi lemez-visszacsatolást, a késve megjelenő DHCP-címet és a DNS-kimaradást. Még hátravan a frissítések visszagörgetése, a fizikai lemez állapotfigyelése, a rendszeres mentések és a hosszú terheléses próba. Az éles lemez kihúzása nem része a próbáknak.
+A szabályos le- és visszacsatolási próbán a lemezvizsgálat sikerült. Az időbélyeg-kezelés javítása és a vizsgálat újraértékelése után a figyelő elindította a Dockert és az nCore-t. A fizikai USB-kihúzás és a tévés lejátszás nem volt része a próbának.
