@@ -1,0 +1,8 @@
+[Unit]
+Description=Stremio 0.9.0 - hálózat és lemez ellenőrzése
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B %h/.local/share/stremio-recovery/recovery.py --apply
+TimeoutStartSec=100
+UMask=0077

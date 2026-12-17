@@ -1,0 +1,10 @@
+__pycache__/
+*.db*
+*.log
+.env*
+*.env
+*.json*
+*.tar*
+*.key
+*.pem
+.ssh/

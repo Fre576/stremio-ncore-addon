@@ -1,0 +1,9 @@
+[Unit]
+Description=Stremio 72 órás elérhetőségi mérés
+
+[Service]
+Type=oneshot
+Environment=LC_ALL=C
+UMask=0077
+TimeoutStartSec=50
+ExecStart=/usr/bin/python3 -I -B %h/.local/share/stremio-soak-090/soak.py --tick

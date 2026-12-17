@@ -1,0 +1,8 @@
+[Unit]
+Description=Stremio ellenőrzött mentés
+
+[Service]
+Type=oneshot
+UMask=0077
+TimeoutStartSec=120
+ExecStart=/usr/bin/python3 -I -B %h/.local/share/stremio-maintenance/maintenance.py backup

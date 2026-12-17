@@ -1,0 +1,10 @@
+[Unit]
+Description=Stremio SMART állapotfigyelés
+
+[Timer]
+OnActiveSec=20s
+OnUnitInactiveSec=15min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

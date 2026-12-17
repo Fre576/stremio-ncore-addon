@@ -1,0 +1,10 @@
+[Unit]
+Description=Stremio ellenőrzött mentés
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+Persistent=true
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Stremio 0.9.0 - rendszeres állapotellenőrzés
+
+[Timer]
+OnActiveSec=15s
+OnUnitInactiveSec=45s
+AccuracySec=3s
+
+[Install]
+WantedBy=timers.target
