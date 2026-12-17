@@ -77,23 +77,29 @@ export class CatalogService {
       return { meta: null };
     }
 
-    const ncoreImdbId = this.fromNcoreMetaId(imdbId);
-    if (!ncoreImdbId) {
+    const requestedId = this.stripJsonSuffix(imdbId);
+    const canonicalId = requestedId.replace(/^ncore-/, '');
+    if (!/^tt\d+$/.test(canonicalId)) {
       return { meta: null };
     }
 
     try {
       const { meta } = await this.cinemetaService.getMetadataByImdbId(
         normalizedType,
-        ncoreImdbId,
+        canonicalId,
       );
       return {
-        meta: this.withNcoreMetaIds({
-          ...meta,
-          id: this.toNcoreMetaId(meta.imdb_id),
-          type: normalizedType,
-          name: meta.name,
-        }),
+        // Preserve the identity of old library entries and bookmarks. New
+        // catalog entries use IMDb IDs shared with Cinemeta and other addons.
+        meta: this.withMetaIds(
+          {
+            ...meta,
+            id: requestedId,
+            type: normalizedType,
+            name: meta.name,
+          },
+          requestedId.startsWith(NCORE_META_ID_PREFIX),
+        ),
       };
     } catch (error) {
       console.error('Failed to get catalog meta from Cinemeta', error);
@@ -107,16 +113,19 @@ export class CatalogService {
         item.type,
         item.imdbId,
       );
-      return this.withNcoreMetaIds({
-        ...meta,
-        id: this.toNcoreMetaId(meta.imdb_id),
-        type: item.type,
-        name: meta.name,
-        description: meta.description ?? item.releaseName,
-      });
+      return this.withMetaIds(
+        {
+          ...meta,
+          id: item.imdbId,
+          type: item.type,
+          name: meta.name,
+          description: meta.description ?? item.releaseName,
+        },
+        false,
+      );
     } catch {
       return {
-        id: this.toNcoreMetaId(item.imdbId),
+        id: item.imdbId,
         type: item.type,
         name: item.fallbackTitle,
         description: item.releaseName,
@@ -124,30 +133,17 @@ export class CatalogService {
     }
   }
 
-  private toNcoreMetaId(imdbId: string): string {
-    return imdbId.startsWith(NCORE_META_ID_PREFIX)
-      ? imdbId
-      : `${NCORE_META_ID_PREFIX}${imdbId}`;
-  }
-
-  private fromNcoreMetaId(value: string): string | null {
-    const normalized = this.stripJsonSuffix(value);
-    if (!normalized.startsWith(NCORE_META_ID_PREFIX)) {
-      return null;
-    }
-    const imdbId = normalized.slice(NCORE_META_ID_PREFIX.length);
-    return /^tt\d+$/.test(imdbId) ? imdbId : null;
-  }
-
-  private withNcoreMetaIds(meta: CatalogMeta): CatalogMeta {
+  private withMetaIds(meta: CatalogMeta, legacy: boolean): CatalogMeta {
+    const identity = (id: string) => {
+      const canonical = id.replace(/^ncore-/, '');
+      return legacy ? `${NCORE_META_ID_PREFIX}${canonical}` : canonical;
+    };
     return {
       ...meta,
-      id: this.toNcoreMetaId(meta.id),
+      id: identity(meta.id),
       videos: meta.videos?.map((video) => ({
         ...video,
-        id: video.id.startsWith(NCORE_META_ID_PREFIX)
-          ? video.id
-          : `${NCORE_META_ID_PREFIX}${video.id}`,
+        id: identity(video.id),
       })),
     };
   }
